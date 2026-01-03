@@ -1,0 +1,300 @@
+---
+title: "Badanie wysokości napiwków w restauracjach"
+
+author: "Magdalena Tałaj i Natalia  Maj"
+date: "2025-11-13"
+output:
+  ioslides_presentation: default
+
+
+---
+<style>
+  .summary-box {
+    max-height: 60vh; /* maksymalna wysokość */
+    overflow-y: scroll; /* umożliwia przewijanie w pionie */
+    border: 1px solid #ccc; /* obramowanie */
+    padding:10px;
+    background-color: #f9f9f9; /* kolor tła */
+    font-family: monospace; /* czcionka dla wyników */
+    margin-bottom:20vh;
+  }
+</style>
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+library(here)
+library(dplyr)
+library(ggplot2)
+library(plotly)
+
+```
+
+## Opis zbioru danych
+
+Zbiór danych pochodzi z badania dotyczącego napiwków w restauracjach. Zawiera informacje o tym, jak różne czynniki, takie jak płeć, preferencje dotyczące palenia, dzień tygodnia, pora dnia oraz wielkość grupy, wpływają na wysokość napiwku pozostawianego przez klientów. 
+
+
+
+
+<div style="text-align:center;">
+  <img src="img/tip.jpg" width="60%" style="opacity:0.5;">
+</div>
+
+<p style="font-size:50%;">
+Źródło danych i grafiki:  
+<https://www.kaggle.com/datasets/ranaghulamnabi/restaurant-tips-dataset?resource=download>
+</p>
+
+
+
+
+## Metoda analizy
+
+Analiza została przeprowadzona przy użyciu języka programowania R. Zastosowano framework Shiny do stworzenia interaktywnej aplikacji webowej, w której użytkownicy mogą dynamicznie przeglądać zbiór danych. Użytkownicy mogą filtrować dane na podstawie takich czynników jak płeć, dzień tygodnia i pora dnia, co pozwala na uzyskanie wglądu w to, jak te zmienne wpływają na wysokość napiwków oraz całkowitych kwot rachunków.
+
+Wizualizacja danych została zrealizowana za pomocą pakietów ggplot2 oraz plotly, które umożliwiają tworzenie interaktywnych wykresów. Wśród kluczowych wizualizacji znajdują się wykresy rozrzutu, wykresy skrzynkowe, wykresy słupkowe oraz mapa ciepła, które przedstawiają zależności między zmiennymi, takimi jak całkowity rachunek i napiwek, wielkość grupy i inne
+
+##
+
+<div style="display: flex; justify-content: center; align-items: center; height: 50vh; margin-bottom: 50vh;">
+  <h1 style="font-size: 3em; text-align: center;">Wyniki analizy</h1>
+</div>
+
+
+## Napiwki w zależności od dnia tygodnia
+
+```{r data, echo = TRUE}
+data <- read.csv("C:/Users/natal/Desktop/studia/programowanie/PwR (R)/projekt_pwr/projekt/data/tips.csv")
+#data <- read.csv(here("projekt/data", "tips.csv"))
+outcome <- data %>%
+  group_by(day) %>%
+  summarise(
+    sum_total_bill = sum(total_bill),
+    sum_tip = sum(tip),
+    .groups = "drop"
+  )
+print(outcome)
+```
+
+
+
+
+
+
+## Wnioski
+<div class="summary-box">
+```{r, echo=FALSE, results='asis'}
+counts <- c(Fri = 52, Sat = 260, Sun = 247, Thur = 172)
+totals <- c(Fri = 326, Sat = 1778, Sun = 1627, Thur = 1096)
+
+# Oblicz procenty
+perc <- counts / totals * 100
+
+# Wypisz każdy dzień tylko raz
+cat(paste(names(perc), ":", round(perc, 2), "%", collapse = "<br>"))
+cat("<br>")
+```
+
+<p>Mimo dużych różnic w łącznej sprzedaży między dniami, poziom napiwków jest zbliżony.
+Najwyższy współczynnik występuje w czwartek (Thur).
+Najniższy w sobotę (Sat), mimo że jest to dzień o najwyższych obrotach.</p>
+
+<h1>Ruch w restauracji</h1>
+<p>Sobota i niedziela mają zdecydowanie największe sumy rachunków (1778 i 1627), co wskazuje na największy ruch klientów.
+Piątek ma najmniejszą sumę zamówień (326), ale też najmniejszą liczbę napiwków – prawdopodobnie mniej klientów.
+Czwartek ma średni ruch, ale stosunkowo wysoki poziom napiwków procentowo.</p>
+
+<p>Dane są zgodne z typowym zachowaniem klientów restauracji: podczas weekendu generowane są największe obroty, ale napiwki nie rosną proporcjonalnie.
+Czwartek może być dniem, kiedy klienci są bardziej skłonni do wyższych napiwków (mniejszy tłok, lepsza obsługa, inny profil klienta?).
+Sobotni spadek współczynnika może wynikać z większego natężenia ruchu i szybszej obsługi.
+</p>
+</div>
+
+
+## Kwota a napiwek
+```{r plot, echo=FALSE}
+ggplot(data, aes(x = log(tip), y = log(total_bill))) +
+  geom_point(color = "blue") +
+  labs(
+    title = "Zależność między napiwkiem a całkowitą kwotą ",
+    x = "Kwota napiwku (log)",
+    y = "Całkowita kwota rachunku (log)"
+  )
+
+```
+
+
+
+## Kwota a napiwek - regresja
+```{r model, echo=FALSE}
+model <- lm(log(total_bill) ~ log(tip), data = data)
+print(summary(model))
+```
+
+
+
+
+
+
+## Wnioski
+<div class="summary-box">
+<p style="color:#b23b3b;">log(tip) coefficient = 0.68380 (p < 2e-16)</p>
+Jeśli napiwek wzrośnie o 1%, to rachunek wzrośnie średnio o 0.68%.
+Zależność jest dodatnia i bardzo istotna statystycznie.
+
+<h1>Jakość dopasowania modelu</h1>
+<p style="color:#b23b3b;">R² = 0.462</p>
+Około 46% zmienności total_bill można wyjaśnić samą zmiennością napiwków (w logarytmach).
+To umiarkowanie dobry wynik jak na dane z restauracji – nie spodziewamy się perfekcyjnego dopasowania, bo na rachunek wpływa wiele czynników: liczba osób, dania, alkohol itd.
+
+<h1>Istotność statystyczna</h1>
+<p style="color:#b23b3b;">p < 2e-16</p>
+Zależność między log(total_bill) a log(tip) jest skrajnie istotna.
+Istnieje związek między wysokością rachunku a napiwkiem.
+
+Im większy rachunek, tym większy napiwek, zgodnie z intuicją.
+Wzrost napiwku nie jest proporcjonalny 1:1 do wzrostu rachunku.
+Elastyczność < 1 → osoby z dużymi rachunkami zostawiają proporcjonalnie większe napiwki.
+Model log-log dobrze pasuje do tego typu danych, bo relacja między kwotą a napiwkami jest nieliniowa.
+</div>
+
+
+
+
+## Napiwek a płeć i palenie
+```{r count_sex_smoker, echo=FALSE}
+tabela <- data %>%
+  group_by(sex, smoker) %>%
+  summarise(sum_tip = sum(tip), .groups = "drop")
+knitr::kable(tabela)
+```
+
+
+
+
+
+## Wnioski
+<div class="summary-box">
+<p style="color:#b23b3b;">Mężczyźni dają łącznie wyższe napiwki niż kobiety</p>
+M: 302.00 + 183.07 = 485.07<br>
+K: 149.77 + 96.74 = 246.51<br>
+Mężczyźni zostawili prawie 2× więcej napiwków niż kobiety.<br>
+Może to wynikać z:<br>
+-większych rachunków (np. większe grupy),<br>
+-innych nawyków konsumpcyjnych,<br>
+
+<p style="color:#b23b3b;">Niepalący zostawiają wyższe napiwki niż palący</p>
+Dla obu płci:<br>
+
+Kobiety:<br>
+Nie: 149.77<br>
+Tak: 96.74 → spadek o ~35%<br>
+
+Mężczyźni:<br>
+Nie: 302.00<br>
+Tak: 183.07 → spadek o ~39%<br>
+
+Wniosek:
+Osoby niepalące zostawiają 35–40% wyższe napiwki niż palące.
+Płeć ma znaczenie dla poziomu napiwku – ale głównie przez różnice w rachunku.
+</div>
+
+
+## 
+<div class="summary-box">
+```{r slide_3d, echo=FALSE, message=FALSE, warning=FALSE}
+df <- data  # zakładam, że ramka danych istnieje
+
+# 🔁 Model regresji liniowej
+m <- lm(tip ~ size + total_bill, data = df)
+b0 <- coef(m)[1]
+b1 <- coef(m)[2]
+b2 <- coef(m)[3]
+
+# 🔁 Siatka pod powierzchnię regresji
+size_seq <- seq(min(df$size), max(df$size), length.out = 30)
+bill_seq <- seq(min(df$total_bill), max(df$total_bill), length.out = 30)
+grid <- expand.grid(size = size_seq, total_bill = bill_seq)
+
+# 🔁 Obliczenie przewidywanych napiwków
+grid$tip_hat <- b0 + b1 * grid$size + b2 * grid$total_bill
+
+# 🔁 Wykres 3D: punkty + powierzchnia regresji
+p <- plot_ly() |>
+  add_markers(
+    data = df,
+    x = ~size, y = ~total_bill, z = ~tip,
+    marker = list(size = 4, color = "royalblue", opacity = 0.7),
+    name = "Dane"
+  ) |>
+  add_surface(
+    x = size_seq,
+    y = bill_seq,
+    z = matrix(grid$tip_hat, nrow = length(size_seq), ncol = length(bill_seq)),
+    showscale = FALSE,
+    opacity = 0.6,
+    colorscale = list(c(0, 1), c("lightgray", "darkgray")),
+    name = "Powierzchnia regresji"
+  ) |>
+  layout(
+    title = "Napiwek vs rozmiar grupy i rachunek",
+    scene = list(
+      xaxis = list(title = "Rozmiar grupy"),
+      yaxis = list(title = "Całkowita kwota rachunku"),
+      zaxis = list(title = "Napiwek"),
+      camera = list(
+        eye = list(x = 2, y = 2, z = 2)  # 👈 oddalenie kamery
+      )
+    )
+  )
+
+p
+print(summary(m))
+# Siatka pod powierzchnię regresji 
+size_seq <- seq(min(df$size), max(df$size), length.out = 30) 
+bill_seq <- seq(min(df$total_bill), max(df$total_bill), length.out = 30) 
+grid <- expand.grid(size = size_seq, total_bill = bill_seq) 
+#grid$tip_hat <- b0 + b1 * grid$size + b2 * grid$total_bill
+grid$tip_hat <- predict(m, newdata = grid)
+
+```
+</div>
+
+
+
+## Wnioski
+<div class="summary-box">
+<p style="color:#b23b3b;">Wpływ rozmiaru grupy</p>
+β₁ = 0.1926 (p = 0.0249)<br>
+Każda dodatkowa osoba w grupie zwiększa napiwek średnio o 0.19 USD, jeżeli rachunek pozostaje stały.
+Efekt jest statystycznie istotny, ale:
+jest dużo słabszy niż efekt rachunku,
+sugeruje, że większe grupy dają trochę większe napiwki niezależnie od rachunku (np. dokładanie symbolicznej kwoty).
+
+<p style="color:#b23b3b;">Wpływ rachunku (total_bill)</p>
+β₂ = 0.0927 (p < 2e-16)<br>
+Każdy dodatkowy 1 USD na rachunku podnosi napiwek średnio o 0.093 USD.
+To bardzo silna zależność:<br>
+większy rachunek → wyższy napiwek,<br>
+efekt jest ponad 4× większy niż wpływ rozmiaru grupy.
+To zgodne z intuicją: wysokość napiwku jest przede wszystkim funkcją rachunku.
+
+<p style="color:#b23b3b;">Jakość dopasowania modelu</p>
+R² = 0.468<br>
+Model wyjaśnia ~47% zmienności napiwków.<br>
+To dobry wynik jak na dane z restauracji, gdzie wpływa wiele czynników (czas, alkohol, obsługa, płeć, nawyki klientów).
+
+<p style="color:#b23b3b;">Reszty</p>
+Residual standard error = 1.014:<br>
+przeciętny błąd predykcji napiwku wynosi ok. 1 dolar,
+co jest akceptowalne w tym kontekście.
+
+<p style="color:#b23b3b;">Wnioski z analizy</p>
+1. Najważniejszy czynnik: total_bill<br>
+To on decyduje o napiwku.<br>
+2. Size ma wpływ, ale mniejszy<br>
+Może oznaczać, że każda dodatkowa osoba dokłada symbolicznie trochę do napiwku.
+<br>
+3. Model jest statystycznie bardzo istotny.<br>
+F-statistic p < 2e-16 → oba czynniki razem znacząco poprawiają predykcję.
+</div>
